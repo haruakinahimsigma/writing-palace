@@ -16,23 +16,23 @@ function wordCount(text){
   const segmenter=new Intl.Segmenter('ja',{granularity:'word'});
   let n=0;for(const part of segmenter.segment(text))if(part.isWordLike)n++;return n;
  }
- return (text.match(/\\S+/g)||[]).length;
+ return (text.match(/\S+/g)||[]).length;
 }
-function metrics(text){return {chars:Array.from(text).length,compact:Array.from(text.replace(/\\s/g,'')).length,words:wordCount(text)}}
+function metrics(text){return {chars:Array.from(text).length,compact:Array.from(text.replace(/\s/g,'')).length,words:wordCount(text)}}
 function count(){
  const current=$('content').value, m=metrics(current);
  $('count').textContent='This chapter: '+m.chars.toLocaleString()+' characters · '+m.words.toLocaleString()+' words';
  const all=chapters.map(c=>({title:c.id===cid?$('title').value:c.title,content:c.id===cid?current:(c.content||'')}));
- const whole=all.map(c=>c.content).join('\\n'), total=metrics(whole);
+ const whole=all.map(c=>c.content).join('\n'), total=metrics(whole);
  $('bookStats').textContent='Whole book: '+all.length+' chapters · '+total.chars.toLocaleString()+' characters (incl. spaces) · '+total.compact.toLocaleString()+' characters (no spaces) · '+total.words.toLocaleString()+' words';
 }
 function makeBookExport(){
  const title=novels.find(n=>n.id===nid)?.title||'Untitled';
  const all=chapters.map(c=>({title:c.id===cid?$('title').value:c.title,content:c.id===cid?$('content').value:(c.content||'')}));
- const body=all.map((c,i)=>'第'+(i+1)+'章　'+c.title+'\\n\\n'+c.content.trim()).join('\\n\\n\\n');
- const whole=all.map(c=>c.content).join('\\n'), m=metrics(whole);
- const toc=all.map((c,i)=>String(i+1).padStart(2,'0')+'　'+c.title).join('\\n');
- return title+'\\n\\n目次\\n\\n'+toc+'\\n\\n\\n'+body+'\\n\\n\\n――――――――――\\n作品統計\\n章数：'+all.length+'\\n総文字数（空白含む）：'+m.chars+'\\n総文字数（空白除く）：'+m.compact+'\\n総語数：'+m.words+'\\n';
+ const body=all.map((c,i)=>'第'+(i+1)+'章　'+c.title+'\n\n'+c.content.trim()).join('\n\n\n');
+ const whole=all.map(c=>c.content).join('\n'), m=metrics(whole);
+ const toc=all.map((c,i)=>String(i+1).padStart(2,'0')+'　'+c.title).join('\n');
+ return title+'\n\n目次\n\n'+toc+'\n\n\n'+body+'\n\n\n――――――――――\n作品統計\n章数：'+all.length+'\n総文字数（空白含む）：'+m.chars+'\n総文字数（空白除く）：'+m.compact+'\n総語数：'+m.words+'\n';
 }
 async function save(){clearTimeout(timer);if(!cid||!dirty)return;if(busy){await new Promise(r=>setTimeout(r,200));return save()}const id=cid,v=version,body={title:$('title').value,content:$('content').value};busy=true;status('Saving…');try{await api('chapters/'+id,'PUT',body);const cached=chapters.find(c=>c.id===id);if(cached)Object.assign(cached,body);if(cid===id&&version===v){dirty=false;status('Saved to cloud');try{localStorage.removeItem('palace-draft-'+id)}catch{}}}finally{busy=false}}
 async function flush(){if(dirty)await save();if(dirty)throw Error('Please save your draft first')}
