@@ -30,4 +30,41 @@ try{if(localStorage.getItem('palace-horizontal')==='1')$('mode').click()}catch{}
 $('historyBtn').onclick=()=>guard(async()=>{if(!cid)return;await flush();const el=$('history');if(!el.hidden){el.hidden=true;return}const list=await api('chapters/'+cid+'/revisions');el.replaceChildren();el.hidden=false;if(!list.length)el.textContent='No revisions yet.';for(const r of list){const b=document.createElement('button');b.textContent=new Date(r.created_at).toLocaleString()+' — '+r.title;b.onclick=()=>{if(confirm('Restore this revision? Current text will be saved in history.')){$('title').value=r.title;$('content').value=r.content;changed();el.hidden=true}};el.append(b)}});
 $('export').onclick=()=>{if(!cid)return;const blob=new Blob([$('content').value],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=($('title').value||'chapter')+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 window.addEventListener('beforeunload',e=>{if(dirty){draft();e.preventDefault();e.returnValue=''}});guard(load);
+
+/* Track the insertion point in both vertical and horizontal writing modes. */
+const editor=$('content');
+const mirror=document.createElement('div');
+mirror.setAttribute('aria-hidden','true');
+Object.assign(mirror.style,{position:'fixed',visibility:'hidden',pointerEvents:'none',overflow:'hidden',zIndex:'-1',boxSizing:'border-box',whiteSpace:'pre-wrap',overflowWrap:'break-word',border:'0',margin:'0'});
+document.body.appendChild(mirror);
+let caretFrame=0;
+function followCaret(){
+  if(document.activeElement!==editor || editor.disabled)return;
+  cancelAnimationFrame(caretFrame);
+  caretFrame=requestAnimationFrame(()=>{
+    const rect=editor.getBoundingClientRect(), css=getComputedStyle(editor);
+    if(!rect.width||!rect.height)return;
+    Object.assign(mirror.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',font:css.font,letterSpacing:css.letterSpacing,lineHeight:css.lineHeight,padding:css.padding,writingMode:css.writingMode,textOrientation:css.textOrientation,wordBreak:css.wordBreak,overflowWrap:css.overflowWrap,direction:css.direction});
+    const pos=editor.selectionEnd;
+    const marker=document.createElement('span');
+    marker.textContent='\u200b';
+    mirror.replaceChildren(document.createTextNode(editor.value.slice(0,pos)),marker,document.createTextNode(editor.value.slice(pos)||'\u200b'));
+    mirror.scrollLeft=editor.scrollLeft;mirror.scrollTop=editor.scrollTop;
+    const c=marker.getBoundingClientRect();
+    const pad=8;
+    if(css.writingMode.startsWith('vertical')){
+      if(c.left<rect.left+pad)editor.scrollLeft+=c.left-rect.left-pad;
+      else if(c.right>rect.right-pad)editor.scrollLeft+=c.right-rect.right+pad;
+      if(c.top<rect.top+pad)editor.scrollTop+=c.top-rect.top-pad;
+      else if(c.bottom>rect.bottom-pad)editor.scrollTop+=c.bottom-rect.bottom+pad;
+    }else{
+      if(c.top<rect.top+pad)editor.scrollTop+=c.top-rect.top-pad;
+      else if(c.bottom>rect.bottom-pad)editor.scrollTop+=c.bottom-rect.bottom+pad;
+    }
+  });
+}
+for(const event of ['input','keyup','click','select','compositionupdate','compositionend','focus'])editor.addEventListener(event,followCaret);
+document.addEventListener('selectionchange',followCaret);
+window.addEventListener('resize',followCaret);
+
 </script></body></html>
